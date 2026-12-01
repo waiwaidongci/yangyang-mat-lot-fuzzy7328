@@ -48,6 +48,44 @@ curl --fail http://127.0.0.1:18284/api/auth/login \
 按 `texture_grade` 返回分组数量和复核数，可把 `group_totals` 中的键传给 `group` 取得组内分页。
 响应包含原始观测批次 SHA-256，便于下游追踪。
 
+## 复核台湿摩擦签收
+
+复核台只对**已获批分档**的运行签收裁片。湿摩擦在多台仪器上测量，仪器之间用同裁片双仪器读数建立校差链，最终都要能溯源到唯一的基准仪。
+
+判定口径（见 `backend/src/domain/calibration.py`）：
+
+1. 一次比对在两台仪器上量同一裁片，校差区间为 `reading_b - reading_a ± tolerance`，方向为 `a -> b`，反向取负。
+2. 有效比对构成无向图，基准仪是根；仪器连不到基准仪即停交（`baseline_unreachable`）。
+3. 沿每条到基准仪的路径累加校差区间，把本仪器读数换算到基准口径；多条路径的区间必须有公共交集，否则校差无解停交（`calibration_inconsistent`）。
+4. 基准口径区间必须**唯一落在同一档**且与原判 `texture_grade` 一致才交接；跨档（`cross_grade`）或档位不符（`grade_mismatch`）一律停交。
+5. 分档切点由已获批产物里各档湿摩擦均值的相邻中点推导，切点归入较高档。
+
+接口（写操作需 reviewer 角色，前缀 `/api/calibration`）：
+
+| 方法与路径 | 作用 |
+|---|---|
+| `POST /instruments` | 登记仪器；`is_baseline=true` 声明唯一基准仪（全厂仅一台） |
+| `GET /instruments` | 列出仪器 |
+| `POST /comparisons` | 入账一条双仪器湿摩擦比对，自动取得入账序号 `seq` |
+| `GET /comparisons?status=active|voided` | 浏览比对及状态 |
+| `POST /comparisons/{id}/void` | 晚到的作废：撤掉该比对并重评已签收单据 |
+| `POST /runs/{run_id}/sign-off` | 对已获批运行中的某个 `coupon_id` 做签收判定 |
+| `GET /runs/{run_id}/receipts` | 分页查看该运行的签收单 |
+| `GET /runs/{run_id}/receipts/{coupon_id}` | 凭签收单回读原判、最新结论与复检状态 |
+| `GET /receipts/{id}` | 按签收单 ID 回读 |
+| `POST /receipts/{id}/rechecks` | 人工补派复检（已有未结单时幂等回读，不重复派单） |
+| `GET /rechecks?status=open|resolved` | 浏览复检单 |
+| `POST /rechecks/{id}/resolve` | 登记复检结论并结单 |
+
+并发与作废规则：
+
+- 签收读图与作废改图共用同一把事务级咨询锁，配合比对表自增 `seq`，**以先入账的为准**；后到者在前者提交后再读到最新图。
+- 作废是删边后重评。**已签收单据保留原档**，仅当原档因此失去依据（不可达/跨档/无解/错档）才补派一张复检单；每单据至多一张未结复检单，重试不重复派单。
+- 对已作废记录再次作废为幂等操作，不会重复删边或派单。
+- 签收结论与完整依据（路径、累计区间、公共交集、跨档情况）写入 `acceptance_receipts.basis`，所有动作进入 `audit_events`。
+
+`SEED_DEMO=true` 时会额外登记基准仪 `base` 与校差链 `base -> X1 -> Y1`，可在审批通过某个运行后直接演练签收。
+
 ## 观测与算法
 
 每行均需提供批次内唯一的 `id`。范围、参数默认值和错误由 `/api/workflow` 与 API 共同约束。

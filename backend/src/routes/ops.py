@@ -30,6 +30,14 @@ def workflow():
         "observation": contract.Observation.model_json_schema(),
         "parameters": contract.Parameters.model_json_schema(),
         "handoff_rule": decision.RULE,
+        "sign_off": {
+            "workflow": contract.SIGNOFF_WORKFLOW, "base_path": contract.SIGNOFF_BASE_PATH,
+            "instruments": f"{contract.SIGNOFF_BASE_PATH}/instruments",
+            "comparisons": f"{contract.SIGNOFF_BASE_PATH}/comparisons",
+            "sign_off": f"{contract.SIGNOFF_BASE_PATH}/runs/{{run_id}}/sign-off",
+            "readback": f"{contract.SIGNOFF_BASE_PATH}/runs/{{run_id}}/receipts/{{coupon_id}}",
+            "rechecks": f"{contract.SIGNOFF_BASE_PATH}/rechecks",
+        },
     }
 
 

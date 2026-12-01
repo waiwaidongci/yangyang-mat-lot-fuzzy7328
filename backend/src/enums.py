@@ -17,3 +17,18 @@ class RunState(StrEnum):
 class Verdict(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
+
+
+class ComparisonStatus(StrEnum):
+    ACTIVE = "active"
+    VOIDED = "voided"
+
+
+class AcceptanceStatus(StrEnum):
+    ACCEPTED = "accepted"
+    BLOCKED = "blocked"
+
+
+class RecheckStatus(StrEnum):
+    OPEN = "open"
+    RESOLVED = "resolved"

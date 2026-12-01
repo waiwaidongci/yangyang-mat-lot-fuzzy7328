@@ -12,6 +12,15 @@ RESOURCE = 'mat-underside-coupons'
 SAMPLE_FILE = 'mat-grip-crossline-Q8.csv'
 MIN_ROWS = 35
 
+# 复核台湿摩擦签收限界上下文：校差链、分档签收、晚到作废与复检。
+SIGNOFF_WORKFLOW = (
+    '复核台按已获批的分档签收裁片：同一裁片在两台仪器上量湿摩擦，读数之差叠加允差形成校差区间；'
+    '有效比对构成以基准仪为根的图，只有连得到基准仪、各路径累计区间有公共交集且唯一指向原判档的裁片才交接。'
+    '晚到的作废记录撤掉对应比对并重评，连不到基准仪、跨档或无解即停交；已签收单据保留原档，'
+    '原档失去依据则补派复检且重试不重复派单，可凭签收单回读原判与复检状态。'
+)
+SIGNOFF_BASE_PATH = '/api/calibration'
+
 
 PRIMARY_OUTPUT = 'texture_grade'
 
